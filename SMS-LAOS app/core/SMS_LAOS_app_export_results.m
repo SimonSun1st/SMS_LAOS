@@ -58,8 +58,8 @@ for k=1:n
             if options.IncludeWaveforms
                 if ~isfolder(waveFolder),mkdir(waveFolder);end
                 notify(.13*(k-.5)/n,sprintf('Writing waveform %d of %d · %s',k,n,e.Name));
-                base=safe_base(k,e.Name,{stage,folder},{fullfile('Waveforms','%s_waveforms.csv')});
-                r.waveformCSV=fullfile('Waveforms',[base '_waveforms.csv']);
+                base=SMS_LAOS_app_export_basename(k,'wave',{stage,folder},{fullfile('Waveforms','%s.csv')});
+                r.waveformCSV=fullfile('Waveforms',[base '.csv']);
                 T=table(P.time,P.strain,100*P.strain,P.strainRate,P.stress, ...
                     'VariableNames',{'Time_s','Strain','Strain_percent','StrainRate_per_s','Stress_Pa'});
                 writetable(T,fullfile(stage,r.waveformCSV));sources{end+1}=P.source; %#ok<AGROW>
@@ -177,7 +177,8 @@ summary={};files={};rows=find(included);total=numel(rows);
 for j=1:total
     k=rows(j);
     progress((j-1)/total,sprintf('FT-LAOS %d of %d · %s',j,total,entries(k).Name));
-    e=entries(k);R=e.Result;base=safe_base(k,e.Name,{out,finalFolder},{'%s.mat','%s_harmonics.csv','%s_spectra.csv'});
+    e=entries(k);R=e.Result;
+    base=SMS_LAOS_app_export_basename(k,'FT',{out,finalFolder},{'%s.mat','%s_harmonics.csv','%s_spectra.csv'});
     names={'freq_hz','omega','n_cycles_used','I1','I3','I3_I1','delta1','delta3','Gp1','Gpp1','Gp3','Gpp3', ...
         'freqs_plot','strain_amp_plot','stress_amp_plot','settings','source','quality'};
     FT=struct();for field=names,FT.(field{1})=R.(field{1});end
@@ -227,10 +228,6 @@ s=struct('path',e.Path,'bytes',NaN,'datenum',NaN);
 if isfield(e,'SourceSignature')&&isfield(e.SourceSignature,'Bytes')
     s.bytes=e.SourceSignature.Bytes;s.datenum=e.SourceSignature.ModifiedDatenum;
 end
-end
-function b=safe_base(k,name,folders,templates)
-[~,stem]=fileparts(name);stem=regexprep(stem,'[^A-Za-z0-9._-]','_');if isempty(stem),stem='data';end
-b=SMS_LAOS_app_export_basename(k,stem(1:min(100,numel(stem))),folders,templates);
 end
 function p=absolute_path(p)
 if isempty(p),error('MergedLAOS:ExportFolder','Choose an output folder.');end

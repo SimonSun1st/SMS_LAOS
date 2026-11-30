@@ -34,7 +34,7 @@ stop(probe);
 assert(cancelled && ~app.Busy && ~isfolder(destination) && isempty(app.LastExport));
 assert(strcmp(c.ExportProgress.Text,'Export cancelled.') && strcmp(c.CancelExport.Visible,'off'));
 success=fullfile(out,'retry');m=app.exportLissajous(success);
-assert(m.matchedCount==1 && numel(dir(fullfile(success,'*_normalised.png')))==2);
+assert(m.matchedCount==1 && numel(dir(fullfile(success,'*_norm.png')))==2);
 assert(strcmp(app.LastExport,success) && contains(c.ExportProgress.Text,'100%'));
 app.clearFiles();assert(strcmp(c.SourceFolder.Text,'Folder: —') && isempty(c.SourceFolder.Tooltip));
 report=struct('Passed',true);

@@ -25,6 +25,7 @@ m=jsondecode(fileread(fullfile(folder,'manifest.json')));
 assert(all(diff(fractions)>=0) && fractions(1)==0 && fractions(end)==1);
 assert(nnz(startsWith(messages,'Writing FIG:'))==16);
 assert(numel(m.entries)==2 && numel(dir(fullfile(folder,'*.fig')))==16);
+assert(numel(dir(fullfile(folder,'*_norm.fig')))==8,'Normalised outputs need the short norm suffix.');
 for j=1:2
     r=results{j};mask=r.time>=r.time(end)-2/r.freq_hz;
     expected=[max(abs(r.strain(mask))),max(abs(r.gammadot(mask))),max(abs(r.stress(mask)))];
@@ -46,6 +47,7 @@ assert(m.entries(1).scaleFactors.totalStress_Pa~=m.entries(2).scaleFactors.total
 opts.AxisScale='normalised';opts.Mode='overlay';opts.IncludeElasticStrain=false;opts.IncludeViscousRate=false;
 folder=fullfile(outputFolder,'overlay');m=SMS_LAOS_app_export_lissajous(previews,folder,opts);
 assert(numel(m.plots)==2 && numel(dir(fullfile(folder,'*.fig')))==2);
+assert(isfile(fullfile(folder,'overlay_total_norm.fig')) && isfile(fullfile(folder,'overlay_total_rate_norm.fig')));
 for j=1:2
     p=previews{j};entry=m.entries(j);
     mask=p.time>=p.time(end)-2/p.frequencyHz;

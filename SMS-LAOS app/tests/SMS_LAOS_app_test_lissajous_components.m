@@ -61,12 +61,17 @@ individual = fullfile(outputFolder,'individual');
 app.exportLissajous(individual);
 manifest = jsondecode(fileread(fullfile(individual,'manifest.json')));
 assert(manifest.matchedCount == 2 && numel(dir(fullfile(individual,'*.fig'))) == 8);
-kinds = {'_total_stress_strain.fig','_total_stress_strain_rate.fig', ...
-    '_elastic_stress_strain.fig','_viscous_stress_strain_rate.fig'};
+kinds = {'_total.fig','_total_rate.fig','_elastic.fig','_viscous.fig'};
+allFigureNames = string(vertcat(manifest.entries.figures));
+assert(numel(unique(allFigureNames))==8,'Equal strain amplitudes produced duplicate filenames.');
+assert(all(strlength(allFigureNames)<40),'Short export names still contain excessive detail.');
 for j = 1:2
     row = manifest.entries(j);
     assert(strcmp(row.sourceName,previews{j}.source.name) && row.inputIndex==j+1);
+    assert(all(startsWith(string(row.figures),sprintf('%03d_',row.inputIndex))));
+    assert(~any(contains(string(row.figures),names{j})),'Raw input stem remains in export names.');
     assert(strcmp(row.curveCSV,row.decompositionCSV));
+    assert(endsWith(row.curveCSV,'_curves.csv'));
     checkCsv(individual,row,results{j},true(size(results{j}.time)));
     for kind = 1:4
         figNames = string(row.figures);
@@ -139,7 +144,7 @@ c.IncludeStressStrain.Value = true;
 folder = fullfile(outputFolder,'only_measured');
 app.exportLissajous(folder);
 assert(numel(dir(fullfile(folder,'*.fig'))) == 1);
-checkFigure(fullfile(folder,'overlay_elastic.fig'),1,previews,results,c.LastNCycles.Value,false);
+checkFigure(fullfile(folder,'overlay_total.fig'),1,previews,results,c.LastNCycles.Value,false);
 
 % Select two nonadjacent source rows, including a 4% file that lies
 % outside the target range, and leave one of the equal-amplitude files off.
@@ -163,7 +168,7 @@ assert(strcmp(exact.selectionMode,'selected_files'));
 assert(isequal(sort([exact.entries.inputIndex]),chosen));
 assert(isequal(sort(string({exact.entries.sourcePath})),sort(string({app.Entries(chosen).Path}))));
 assert(numel(dir(fullfile(folder,'*.fig')))==1);
-checkFigure(fullfile(folder,'overlay_elastic.fig'),1,{app.Entries(chosen).Preview},{},c.LastNCycles.Value,false);
+checkFigure(fullfile(folder,'overlay_total.fig'),1,{app.Entries(chosen).Preview},{},c.LastNCycles.Value,false);
 folder = fullfile(outputFolder,'checked_central');
 app.exportResults(folder);
 exact = jsondecode(fileread(fullfile(folder,'Lissajous','manifest.json')));

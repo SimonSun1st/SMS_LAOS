@@ -35,6 +35,7 @@ M=SMS_LAOS_app_export_SD(f,out,struct('fast_mode',false,'save_curve_csv',true),[
 assert(~isempty(stagePaths),'Did not observe the local MAT stage.');
 assert(all(cellfun(@(p)~isfolder(p),stagePaths)),'A completed export retained its scratch directory.');
 F=load(fullfile(out,M.entries.matFile));assert(isequaln(F.R,R),'Published stress MAT differs from its source result.');
+assert(strcmp(M.entries.matFile,'001_SD.mat') && strcmp(M.entries.sourceName,name));
 assert(isfile(fullfile(out,M.entries.plotFIG)) && isfile(fullfile(out,M.summaryExcel)));
 fig=openfig(fullfile(out,M.entries.plotFIG),'new','invisible');delete(fig);
 check_manifests(out);
@@ -84,7 +85,7 @@ end
 function check_windows_names()
 folder=['C:\Measurements\Archive\' repmat('dataset_',1,17) '\Stress_decomposition'];
 stage='C:\Temp\tp01234567_0123_4567_8901_012345678901';
-templates={'%s.mat','SMS_LAOS_CurveCSV\%s_LAOS_decomposed_curves.csv','SMS_LAOS_Plots\%s_SMS_LAOS.fig'};
+templates={'%s.mat','SMS_LAOS_CurveCSV\%s_curves.csv','SMS_LAOS_Plots\%s.fig'};
 stem=['path_regression_' repmat('long_name_',1,10)];
 a=SMS_LAOS_app_export_basename(1,stem,{stage,folder},templates);
 b=SMS_LAOS_app_export_basename(2,stem,{stage,folder},templates);
@@ -101,6 +102,7 @@ assert(startsWith(c,'1000_'));
 SMS_LAOS_app_check_export_paths(unc,cellfun(@(t)strrep(t,'%s',c),templates,'UniformOutput',false));
 short=SMS_LAOS_app_export_basename(7,'short_stem',{'C:\out'},templates);
 assert(strcmp(short,'007_short_stem'));
+assert(strcmp(SMS_LAOS_app_export_basename(7,'',{'C:\out'},templates),'007'));
 boundary=['C:\' repmat('x',1,242)];
 assert(SMS_LAOS_app_check_export_paths(boundary,{'manifest.json'})==0);
 tooLong=['C:\' repmat('x',1,252)];

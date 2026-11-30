@@ -38,18 +38,16 @@ for j=1:n
         [valid,reason]=valid_result(e.Result);
         if ~valid, r.exclusionReason=reason;
         else
-            [~,stem]=fileparts(r.sourceName); stem=regexprep(stem,'[^A-Za-z0-9._-]','_');
-            if isempty(stem), stem='result'; end
             sensitivity{j}=sensitivity_table(e.Result);
             nameTemplates={'%s.mat','%s_cycles.csv','%s_harmonics.csv'};
-            if ~isempty(e.Result.average),nameTemplates{end+1}='%s_average_phase.csv';end
-            if ~isempty(e.Result.evolution.Gt_storage),nameTemplates{end+1}='%s_evolution_phase.csv';end
+            if ~isempty(e.Result.average),nameTemplates{end+1}='%s_average.csv';end
+            if ~isempty(e.Result.evolution.Gt_storage),nameTemplates{end+1}='%s_evolution.csv';end
             if ~isempty(sensitivity{j}),nameTemplates{end+1}='%s_sensitivity.csv';end
-            r.outputBase=SMS_LAOS_app_export_basename(j,stem(1:min(100,numel(stem))),{stage,outputFolder,finalFolder},nameTemplates);
+            r.outputBase=SMS_LAOS_app_export_basename(j,'SPP',{stage,outputFolder,finalFolder},nameTemplates);
             r.matFile=[r.outputBase '.mat']; r.cycleCSV=[r.outputBase '_cycles.csv'];
             r.harmonicsCSV=[r.outputBase '_harmonics.csv'];
-            if ~isempty(e.Result.average), r.phaseCSV=[r.outputBase '_average_phase.csv']; end
-            if ~isempty(e.Result.evolution.Gt_storage), r.evolutionPhaseCSV=[r.outputBase '_evolution_phase.csv']; end
+            if ~isempty(e.Result.average), r.phaseCSV=[r.outputBase '_average.csv']; end
+            if ~isempty(e.Result.evolution.Gt_storage), r.evolutionPhaseCSV=[r.outputBase '_evolution.csv']; end
             if ~isempty(sensitivity{j}), r.sensitivityCSV=[r.outputBase '_sensitivity.csv']; end
             r.included=true; included(j)=true;
         end

@@ -1,6 +1,13 @@
 function base=SMS_LAOS_app_export_basename(index,stem,folders,templates)
 % Retain the row identity when a long Windows destination needs shorter names.
 % Callers provide a sanitised stem and templates containing one literal %s.
+if isempty(stem)
+    base=sprintf('%03d',index);
+    for k=1:numel(folders)
+        SMS_LAOS_app_check_export_paths(folders{k},strrep(templates,'%s',base));
+    end
+    return
+end
 prefix=sprintf('%03d_',index);
 available=numel(stem);
 fixed=strrep(templates,'%s',prefix);

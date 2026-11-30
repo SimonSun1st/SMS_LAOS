@@ -45,11 +45,11 @@ if options.fast_mode
 else
     fixedFiles=[fixedFiles {'SMS_LAOS_results_full.csv','SMS_LAOS_results_full.xlsx', ...
         fullfile('SMS_LAOS_Plots','SMS_LAOS_summary.png'),fullfile('SMS_LAOS_Plots','SMS_LAOS_summary.fig')}];
-    nameTemplates=[nameTemplates {fullfile('SMS_LAOS_SelectedCSV','%s_selected_cycles.csv'), ...
-        fullfile('SMS_LAOS_Plots','%s_SMS_LAOS.png'),fullfile('SMS_LAOS_Plots','%s_SMS_LAOS.fig')}];
+    nameTemplates=[nameTemplates {fullfile('SMS_LAOS_SelectedCSV','%s_cycles.csv'), ...
+        fullfile('SMS_LAOS_Plots','%s.png'),fullfile('SMS_LAOS_Plots','%s.fig')}];
 end
 if options.save_curve_csv
-    nameTemplates{end+1}=fullfile('SMS_LAOS_CurveCSV','%s_LAOS_decomposed_curves.csv');
+    nameTemplates{end+1}=fullfile('SMS_LAOS_CurveCSV','%s_curves.csv');
 end
 SMS_LAOS_app_check_export_paths(stage,fixedFiles);
 SMS_LAOS_app_check_export_paths(outputFolder,fixedFiles);
@@ -84,21 +84,17 @@ for j=1:n
         records(j).exclusionReason=['Source is not current: ' reason];
         continue;
     end
-    [~,stem]=fileparts(e.Name);
-    stem=regexprep(stem,'[^A-Za-z0-9._-]','_');
-    if isempty(stem) || all(stem=='.'), stem='result'; end
-    stem=stem(1:min(100,numel(stem)));
-    base=SMS_LAOS_app_export_basename(j,stem,{stage,outputFolder,finalFolder},nameTemplates);
+    base=SMS_LAOS_app_export_basename(j,'SD',{stage,outputFolder,finalFolder},nameTemplates);
     records(j).included=true; included(j)=true;
     records(j).outputBase=base;
     records(j).matFile=[base '.mat'];
     if ~options.fast_mode
-        records(j).selectedCSV=fullfile('SMS_LAOS_SelectedCSV',[base '_selected_cycles.csv']);
-        records(j).plotPNG=fullfile('SMS_LAOS_Plots',[base '_SMS_LAOS.png']);
-        records(j).plotFIG=fullfile('SMS_LAOS_Plots',[base '_SMS_LAOS.fig']);
+        records(j).selectedCSV=fullfile('SMS_LAOS_SelectedCSV',[base '_cycles.csv']);
+        records(j).plotPNG=fullfile('SMS_LAOS_Plots',[base '.png']);
+        records(j).plotFIG=fullfile('SMS_LAOS_Plots',[base '.fig']);
     end
     if options.save_curve_csv
-        records(j).curveCSV=fullfile('SMS_LAOS_CurveCSV',[base '_LAOS_decomposed_curves.csv']);
+        records(j).curveCSV=fullfile('SMS_LAOS_CurveCSV',[base '_curves.csv']);
     end
 end
 if ~any(included)

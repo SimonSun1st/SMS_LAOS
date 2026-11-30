@@ -90,7 +90,9 @@ Under **Export → Export content**, choose **Analysis results**, **Lissajous pl
 
 **Analysis results** includes current results for the checked methods across all files, including completed results with warnings. The default **Fast** package skips native SD figures and Excel workbooks. Select **Full** when you need them.
 
-Exports are prepared in the system temporary folder, then copied to the chosen destination. On Windows, exported filenames are shortened when needed to keep full paths below 260 characters. File indices stay unique, and manifests retain the full input filenames and paths. If even the shortened names exceed this limit, select an output folder closer to the drive root.
+Export filenames use the file-list index, followed by the method or the strain and plot type. For example, file 1 produces `001_SD.mat`, `001_10pct_total.png` and `001_10pct_viscous_norm.png`. The suffix `norm` identifies normalised axes, and `pct` means percent strain; a decimal point appears as `p`, as in `3p5pct`. The complete original filename and source path are recorded alongside each output in the manifests. FT also records its file indices and sources in `summary.csv`.
+
+Exports are prepared in the system temporary folder, then copied to the chosen destination. Windows paths are checked against a 259-character limit. If the output folder leaves insufficient room for the short filenames, select a folder closer to the drive root.
 
 | Output location | Contents |
 | --- | --- |
@@ -115,7 +117,7 @@ Exports are prepared in the system temporary folder, then copied to the chosen d
 3. Under **Axis scale**, choose **Physical units**, **Normalised** or **Physical and normalised**. The app calculates each reference separately for each file over the time window being plotted. Strain and strain rate each use their own peak absolute value. Total, elastic and viscous stress all use the peak absolute **measured total stress**, preserving the relative sizes of the components. For normalised exports, the CSV includes the dimensionless coordinates alongside the dimensional data, and `manifest.json` records the reference values. A zero reference requires another window or physical units.
 4. Choose **Separate figures per file** for one set per selected file or **Overlay matched files** for one overlay per plot type. Select the entire available window or its last N cycles. PNG is selected by default. Vector PDF and editable MATLAB FIG are optional. Click **Export…**.
 
-The figure CSV contains the samples used for plotting. For component plots, `_decomposition_curves.csv` records SD elapsed time, acquisition time, strain, strain rate, and the total, elastic and viscous stresses.
+The figure CSV contains the samples used for plotting. The per-file `_curves.csv` for component plots records SD elapsed time, acquisition time, strain, strain rate, and the total, elastic and viscous stresses.
 
 ## Method references
 

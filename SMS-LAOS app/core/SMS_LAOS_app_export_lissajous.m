@@ -90,10 +90,8 @@ for j=1:n
     if ~isscalar(row)||~isnumeric(row)||~isfinite(row)||row<1||row~=fix(row)
         error('MergedLAOS:LissajousPreview','Preview inputIndex must be a positive integer.');
     end
-    [~,stem]=fileparts(P.source.name);stem=regexprep(stem,'[^A-Za-z0-9._-]','_');if isempty(stem),stem='data';end
-    amplitude=['_' number_slug(P.strainAmplitudePercent) 'percent'];
-    suffix='_curves.csv';if useSD,suffix='_decomposition_curves.csv';end
-    templates={['%s' amplitude suffix]};
+    amplitude=['_' number_slug(P.strainAmplitudePercent) 'pct'];
+    templates={['%s' amplitude '_curves.csv']};
     for plotSpec=specs
         for format=formats
             figureFile=[plotSpec.suffix '.' lower(format{1})];
@@ -106,7 +104,7 @@ for j=1:n
             end
         end
     end
-    base=[SMS_LAOS_app_export_basename(row,stem(1:min(80,numel(stem))),{stage,folder,finalFolder},templates) amplitude];
+    base=[SMS_LAOS_app_export_basename(row,'',{stage,folder,finalFolder},templates) amplitude];
     labels{j}=sprintf('%.5g%% | %s',P.strainAmplitudePercent,P.source.name);
     r=records(j);r.inputIndex=row;r.sourcePath=P.source.path;r.sourceName=P.source.name;
     r.measuredStrainAmplitudePercent=P.strainAmplitudePercent;r.sourceSignature=P.source.signature;
@@ -119,7 +117,7 @@ for j=1:n
         T=table(R.time(mask),R.strain(mask),100*R.strain(mask),R.gammadot(mask),R.stress(mask), ...
             R.stress_elastic(mask),R.stress_viscous(mask),sourceTime(mask), ...
             'VariableNames',{'Time_s','Strain','Strain_percent','StrainRate_per_s','Stress_Pa','ElasticStress_Pa','ViscousStress_Pa','SourceTime_s'});
-        csvName=[base '_decomposition_curves.csv'];
+        csvName=[base '_curves.csv'];
         r.decompositionCSV=csvName;r.frequencyHz=R.freq_hz;r.dataSource='stress_decomposition';
         r.window=struct('cycleMode',options.CycleMode,'requestedLastNCycles',options.LastNCycles, ...
             'analysisStart_s',R.t_start_use,'analysisEnd_s',R.t_end_use,'analysisCycles',R.n_cycles_used, ...
@@ -257,17 +255,12 @@ end
 
 function specs=plot_specs(o)
 specs=struct('option',{'IncludeStressStrain','IncludeStressRate','IncludeElasticStrain','IncludeViscousRate'}, ...
-    'suffix',{'elastic','viscous','elastic_stress_strain','viscous_stress_strain_rate'}, ...
+    'suffix',{'total','total_rate','elastic','viscous'}, ...
     'title',{'Total stress vs strain','Total stress vs strain rate','Elastic stress vs strain','Viscous stress vs strain rate'}, ...
     'xColumn',{'Strain_percent','StrainRate_per_s','Strain_percent','StrainRate_per_s'}, ...
     'yColumn',{'Stress_Pa','Stress_Pa','ElasticStress_Pa','ViscousStress_Pa'}, ...
     'xLabel',{'Strain (%)','Strain rate (s^{-1})','Strain (%)','Strain rate (s^{-1})'}, ...
     'yLabel',{'Total stress (Pa)','Total stress (Pa)','Elastic stress (Pa)','Viscous stress (Pa)'});
-if o.IncludeElasticStrain||o.IncludeViscousRate
-    % Native SD total and separated stress should be distinguishable by filename.
-    specs(1).suffix='total_stress_strain';
-    specs(2).suffix='total_stress_strain_rate';
-end
 selected=logical([o.IncludeStressStrain o.IncludeStressRate o.IncludeElasticStrain o.IncludeViscousRate]);
 [specs.axisScale]=deal('dimensional');
 if strcmp(o.AxisScale,'dimensional'),specs=specs(selected);return,end
@@ -277,7 +270,7 @@ yCols={'TotalStress_normalised','TotalStress_normalised','ElasticStress_normalis
 xLabels={'Strain / peak |strain|','Strain rate / peak |strain rate|','Strain / peak |strain|','Strain rate / peak |strain rate|'};
 yLabels={'Total stress','Total stress','Elastic stress','Viscous stress'};
 for j=1:numel(normal)
-    normal(j).axisScale='normalised';normal(j).suffix=[specs(j).suffix '_normalised'];
+    normal(j).axisScale='normalised';normal(j).suffix=[specs(j).suffix '_norm'];
     normal(j).title=['Normalised ' lower(specs(j).title)];normal(j).xColumn=xCols{j};normal(j).yColumn=yCols{j};
     normal(j).xLabel=xLabels{j};normal(j).yLabel=[yLabels{j} ' / peak |total stress|'];
 end

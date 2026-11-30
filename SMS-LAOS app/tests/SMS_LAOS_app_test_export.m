@@ -59,14 +59,16 @@ fprintf('Merged export: %d/%d passed.\n',report.PassedCount,report.TestCount);
         detail='All seven nonempty method subsets export only their selected module folders and correct counts.';
     end
     function detail=mat_parity()
-        out=fullfile(outputFolder,'combination_7');F=load(fullfile(out,'FT_LAOS','001_fixture.mat'));
+        out=fullfile(outputFolder,'combination_7');F=load(fullfile(out,'FT_LAOS','001_FT.mat'));
         assert(isfield(F,'R')&&isequaln(F.R,R),'FT MAT must preserve the exact shared backend result.');
         for n=fieldnames(F.FT)',assert(isequaln(F.FT.(n{1}),R.(n{1})),'FT convenience field differs from backend.');end
         M=jsondecode(fileread(fullfile(out,'Stress_decomposition','manifest.json')));
+        assert(strcmp(M.entries(1).matFile,'001_SD.mat') && strcmp(M.entries(1).sourceName,'fixture.dat'));
         F=load(fullfile(out,'Stress_decomposition',M.entries(1).matFile));assert(isequaln(F.R,R),'Native stress MAT differs.');
         M=jsondecode(fileread(fullfile(out,'SPP','manifest.json')));
+        assert(strcmp(M.entries(1).matFile,'001_SPP.mat') && strcmp(M.entries(1).sourceName,'fixture.dat'));
         F=load(fullfile(out,'SPP',M.entries(1).matFile));assert(isequaln(F.R,SP),'SPP MAT differs.');
-        H=readtable(fullfile(out,'FT_LAOS','001_fixture_harmonics.csv'));
+        H=readtable(fullfile(out,'FT_LAOS','001_FT_harmonics.csv'));
         assert(max(abs(H.Amplitude_Pa-[R.I1;R.I3]))<1e-10,'FT harmonic CSV changed amplitudes.');
         assert(max(abs(H.Phase_rad-[R.delta1;R.delta3]))<1e-10,'FT harmonic phase units changed.');
         detail='Exact FT/shared-R, native SMS and SPP MAT structures; FT amplitudes/phases match original arrays.';
@@ -87,6 +89,7 @@ fprintf('Merged export: %d/%d passed.\n',report.PassedCount,report.TestCount);
     function detail=preview_only()
         a=opts;a.Methods=struct('FT',false,'Stress',false,'SPP',false);a.IncludeWaveforms=true;
         out=fullfile(outputFolder,'waveform_only');M=SMS_LAOS_app_export_results(e,f,s,out,a);
+        assert(strcmp(M.entries.waveformCSV,fullfile('Waveforms','001_wave.csv')));
         T=readtable(fullfile(out,M.entries.waveformCSV));
         assert(max(abs(T.StrainRate_per_s-P.strainRate))<1e-11,'Waveform CSV strain rate changed.');
         a.IncludeLissajous=true;out=fullfile(outputFolder,'preview_and_lissajous');
@@ -111,6 +114,8 @@ fprintf('Merged export: %d/%d passed.\n',report.PassedCount,report.TestCount);
         assert(isfile(fullfile(out,'Stress_decomposition',M.modules.Stress.summaryExcel)),'Full native Excel is missing.');
         assert(isfile(fullfile(out,'Stress_decomposition',M.modules.Stress.summaryPNG)),'Full native summary PNG is missing.');
         assert(isfile(fullfile(out,'Stress_decomposition',M.modules.Stress.entries(1).plotFIG)),'Full native file FIG is missing.');
+        assert(strcmp(M.modules.Stress.entries(1).plotFIG,fullfile('SMS_LAOS_Plots','001_SD.fig')));
+        assert(strcmp(M.modules.Stress.entries(1).curveCSV,fullfile('SMS_LAOS_CurveCSV','001_SD_curves.csv')));
         detail='Full export retains native XLSX, PNG, FIG, selected-cycle and decomposition outputs.';
     end
     function detail=progress_checks()
