@@ -23,7 +23,9 @@ if numel(entries)~=numel(ftEntries)||numel(entries)~=numel(sdEntries)||numel(ent
 end
 folder=absolute_path(char(folder));assert_empty(folder);
 parent=fileparts(folder);if ~isfolder(parent),mkdir(parent);end
-stage=tempname(parent);mkdir(stage);cleanup=onCleanup(@()cleanup_stage(stage)); %#ok<NASGU>
+stage=tempname;mkdir(stage);cleanup=onCleanup(@()cleanup_stage(stage)); %#ok<NASGU>
+fixed={'analysis_status.csv','settings_snapshot.json','manifest.json'};
+SMS_LAOS_app_check_export_paths(folder,fixed);SMS_LAOS_app_check_export_paths(stage,fixed);
 n=numel(entries);m=options.Methods;records=repmat(struct( ...
     'inputIndex',0,'sourcePath','','sourceName','','previewStatus','','previewError','', ...
     'measuredStrainAmplitudePercent',NaN,'previewFrequencyHz',NaN, ...
@@ -56,7 +58,8 @@ for k=1:n
             if options.IncludeWaveforms
                 if ~isfolder(waveFolder),mkdir(waveFolder);end
                 notify(.13*(k-.5)/n,sprintf('Writing waveform %d of %d · %s',k,n,e.Name));
-                base=safe_base(k,e.Name);r.waveformCSV=fullfile('Waveforms',[base '_waveforms.csv']);
+                base=safe_base(k,e.Name,{stage,folder},{fullfile('Waveforms','%s_waveforms.csv')});
+                r.waveformCSV=fullfile('Waveforms',[base '_waveforms.csv']);
                 T=table(P.time,P.strain,100*P.strain,P.strainRate,P.stress, ...
                     'VariableNames',{'Time_s','Strain','Strain_percent','StrainRate_per_s','Stress_Pa'});
                 writetable(T,fullfile(stage,r.waveformCSV));sources{end+1}=P.source; %#ok<AGROW>
@@ -82,16 +85,16 @@ edges=.13+.80*[0 cumsum(weights)]/max(1,sum(weights));
 modules=struct();
 if any(ftInclude)
     out=fullfile(stage,'FT_LAOS');mkdir(out);
-    modules.FT=export_ft(ftEntries,ftInclude,out,@(f,t)phase(1,f,t));
+    modules.FT=export_ft(ftEntries,ftInclude,out,@(f,t)phase(1,f,t),fullfile(folder,'FT_LAOS'));
 end
 if any(sdInclude)
     exportEntries=exclude_entries(sdEntries,sdInclude);
     eo=struct('fast_mode',settings.fast_mode,'save_curve_csv',settings.save_curve_csv);
-    modules.Stress=SMS_LAOS_app_export_SD(exportEntries,fullfile(stage,'Stress_decomposition'),eo,[],@(f,t)phase(2,f,t));
+    modules.Stress=SMS_LAOS_app_export_SD(exportEntries,fullfile(stage,'Stress_decomposition'),eo,[],@(f,t)phase(2,f,t),fullfile(folder,'Stress_decomposition'));
 end
 if any(spInclude)
     exportEntries=exclude_entries(sppEntries,spInclude);
-    modules.SPP=SMS_LAOS_app_export_SPP_v5(exportEntries,fullfile(stage,'SPP'),@(f,t)phase(3,f,t));
+    modules.SPP=SMS_LAOS_app_export_SPP_v5(exportEntries,fullfile(stage,'SPP'),@(f,t)phase(3,f,t),fullfile(folder,'SPP'));
 end
 if options.IncludeLissajous
     o=options.Lissajous;
@@ -112,7 +115,7 @@ if options.IncludeLissajous
             plotSD{j}=sdEntries(k).Result;
         end
     end
-    modules.Lissajous=SMS_LAOS_app_export_lissajous(plotPreviews,fullfile(stage,'Lissajous'),o,plotSD,@(f,t)phase(4,f,t));
+    modules.Lissajous=SMS_LAOS_app_export_lissajous(plotPreviews,fullfile(stage,'Lissajous'),o,plotSD,@(f,t)phase(4,f,t),fullfile(folder,'Lissajous'));
     for k=reshape([modules.Lissajous.entries.inputIndex],1,[])
         sources{end+1}=entries(k).Preview.source; %#ok<AGROW>
     end
@@ -167,12 +170,14 @@ end
     end
 end
 
-function m=export_ft(entries,included,out,progress)
+function m=export_ft(entries,included,out,progress,finalFolder)
+fixed={'summary.csv','manifest.json'};
+SMS_LAOS_app_check_export_paths(finalFolder,fixed);SMS_LAOS_app_check_export_paths(out,fixed);
 summary={};files={};rows=find(included);total=numel(rows);
 for j=1:total
     k=rows(j);
     progress((j-1)/total,sprintf('FT-LAOS %d of %d · %s',j,total,entries(k).Name));
-    e=entries(k);R=e.Result;base=safe_base(k,e.Name);
+    e=entries(k);R=e.Result;base=safe_base(k,e.Name,{out,finalFolder},{'%s.mat','%s_harmonics.csv','%s_spectra.csv'});
     names={'freq_hz','omega','n_cycles_used','I1','I3','I3_I1','delta1','delta3','Gp1','Gpp1','Gp3','Gpp3', ...
         'freqs_plot','strain_amp_plot','stress_amp_plot','settings','source','quality'};
     FT=struct();for field=names,FT.(field{1})=R.(field{1});end
@@ -223,9 +228,9 @@ if isfield(e,'SourceSignature')&&isfield(e.SourceSignature,'Bytes')
     s.bytes=e.SourceSignature.Bytes;s.datenum=e.SourceSignature.ModifiedDatenum;
 end
 end
-function b=safe_base(k,name)
+function b=safe_base(k,name,folders,templates)
 [~,stem]=fileparts(name);stem=regexprep(stem,'[^A-Za-z0-9._-]','_');if isempty(stem),stem='data';end
-b=sprintf('%03d_%s',k,stem(1:min(100,numel(stem))));
+b=SMS_LAOS_app_export_basename(k,stem(1:min(100,numel(stem))),folders,templates);
 end
 function p=absolute_path(p)
 if isempty(p),error('MergedLAOS:ExportFolder','Choose an output folder.');end

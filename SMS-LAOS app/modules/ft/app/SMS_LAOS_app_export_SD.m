@@ -1,4 +1,4 @@
-function manifest = SMS_LAOS_app_export_SD(entries, outputFolder, exportOptions, progressCallback, progress)
+function manifest = SMS_LAOS_app_export_SD(entries, outputFolder, exportOptions, progressCallback, progress, finalFolder)
 %SMS_LAOS_APP_EXPORT_SD Export current GUI results without recalculating them.
 % Full mode preserves original CSV/XLSX, selected-cycle CSV, curve CSV,
 % twelve-panel PNG/FIG and six-panel summary PNG/FIG functionality. Fast mode
@@ -9,6 +9,7 @@ function manifest = SMS_LAOS_app_export_SD(entries, outputFolder, exportOptions,
 % A failing observer is disabled; it cannot change the calculation or save.
 % Optional second observer progress(fraction,message) may interrupt the staged
 % export by throwing. It is never called after publication begins.
+% finalFolder budgets filenames for the final destination of a combined export.
 if nargin<5, progress=[]; end
 if nargin<3, exportOptions=struct(); end
 if nargin<4, progressCallback=[]; end
@@ -31,6 +32,28 @@ if ~isstruct(entries) || isempty(entries) || ~all(isfield(entries,required))
 end
 outputFolder=absolute_path(scalar_text(outputFolder));
 assert_empty_target(outputFolder);
+if nargin<6 || isempty(finalFolder), finalFolder=outputFolder;
+else, finalFolder=scalar_text(finalFolder); end
+stage=tempname;
+[ok,msg]=mkdir(stage);
+if ~ok, error('SMSApp:ExportFolder','Cannot create export staging folder: %s',msg); end
+cleanup=onCleanup(@() cleanup_stage(stage)); %#ok<NASGU>
+fixedFiles={'quality.csv','settings_snapshot.json','manifest.json'};
+nameTemplates={'%s.mat'};
+if options.fast_mode
+    fixedFiles{end+1}='SMS_LAOS_results_fast.csv';
+else
+    fixedFiles=[fixedFiles {'SMS_LAOS_results_full.csv','SMS_LAOS_results_full.xlsx', ...
+        fullfile('SMS_LAOS_Plots','SMS_LAOS_summary.png'),fullfile('SMS_LAOS_Plots','SMS_LAOS_summary.fig')}];
+    nameTemplates=[nameTemplates {fullfile('SMS_LAOS_SelectedCSV','%s_selected_cycles.csv'), ...
+        fullfile('SMS_LAOS_Plots','%s_SMS_LAOS.png'),fullfile('SMS_LAOS_Plots','%s_SMS_LAOS.fig')}];
+end
+if options.save_curve_csv
+    nameTemplates{end+1}=fullfile('SMS_LAOS_CurveCSV','%s_LAOS_decomposed_curves.csv');
+end
+SMS_LAOS_app_check_export_paths(stage,fixedFiles);
+SMS_LAOS_app_check_export_paths(outputFolder,fixedFiles);
+SMS_LAOS_app_check_export_paths(finalFolder,fixedFiles);
 n=numel(entries);
 notify_progress('Checking files',0,n,'',0);
 record=struct('inputIndex',0,'sourcePath','','sourceName','','status','', ...
@@ -65,7 +88,7 @@ for j=1:n
     stem=regexprep(stem,'[^A-Za-z0-9._-]','_');
     if isempty(stem) || all(stem=='.'), stem='result'; end
     stem=stem(1:min(100,numel(stem)));
-    base=sprintf('%03d_%s',j,stem);
+    base=SMS_LAOS_app_export_basename(j,stem,{stage,outputFolder,finalFolder},nameTemplates);
     records(j).included=true; included(j)=true;
     records(j).outputBase=base;
     records(j).matFile=[base '.mat'];
@@ -81,15 +104,6 @@ end
 if ~any(included)
     error('SMSApp:ExportEmpty','There are no current, structurally valid results. Analyze pending or stale files first.');
 end
-if ~isfolder(outputFolder)
-    [ok,msg]=mkdir(outputFolder);
-    if ~ok, error('SMSApp:ExportFolder','Cannot create output folder: %s',msg); end
-end
-assert_empty_target(outputFolder);
-stage=tempname(outputFolder);
-[ok,msg]=mkdir(stage);
-if ~ok, error('SMSApp:ExportFolder','Cannot create export staging folder: %s',msg); end
-cleanup=onCleanup(@() cleanup_stage(stage)); %#ok<NASGU>
 if ~options.fast_mode
     mkdir(fullfile(stage,'SMS_LAOS_SelectedCSV'));
     mkdir(fullfile(stage,'SMS_LAOS_Plots'));
@@ -193,6 +207,11 @@ for j=find(included)'
     end
 end
 % Publish directories and data first, and the manifest only after success.
+assert_empty_target(outputFolder);
+if ~isfolder(outputFolder)
+    [ok,msg]=mkdir(outputFolder);
+    if ~ok, error('SMSApp:ExportFolder','Cannot create output folder: %s',msg); end
+end
 listing=dir(stage); listing=listing(~ismember({listing.name},{'.','..','manifest.json'}));
 for j=1:numel(listing)
     publish(fullfile(stage,listing(j).name),fullfile(outputFolder,listing(j).name));

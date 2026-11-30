@@ -90,6 +90,8 @@ Under **Export → Export content**, choose **Analysis results**, **Lissajous pl
 
 **Analysis results** includes current results for the checked methods across all files, including completed results with warnings. The default **Fast** package skips native SD figures and Excel workbooks. Select **Full** when you need them.
 
+Exports are prepared in the system temporary folder, then copied to the chosen destination. On Windows, exported filenames are shortened when needed to keep full paths below 260 characters. File indices stay unique, and manifests retain the full input filenames and paths. If even the shortened names exceed this limit, select an output folder closer to the drive root.
+
 | Output location | Contents |
 | --- | --- |
 | `FT_LAOS/` | Batch `summary.csv`, per-file harmonic and spectrum CSVs and MATLAB results. |

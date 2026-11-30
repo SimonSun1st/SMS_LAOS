@@ -1,4 +1,4 @@
-function manifest = SMS_LAOS_app_export_lissajous(previews, folder, options, sdResults, progress)
+function manifest = SMS_LAOS_app_export_lissajous(previews, folder, options, sdResults, progress, finalFolder)
 %SMS_LAOS_APP_EXPORT_LISSAJOUS Export selected stress loops and their samples.
 % Each SD result must correspond to its preview and its current input settings.
 % Total-only plots use the preview. Requesting any component puts every plot
@@ -30,6 +30,8 @@ if useSD && (~iscell(sdResults)||numel(sdResults)~=numel(previews))
     error('MergedLAOS:LissajousSD','Supply a Stress decomposition result for each selected file. Run Stress decomposition and retry.');
 end
 folder=absolute_path(char(folder));assert_empty(folder);
+if nargin<6,finalFolder=folder;end
+finalFolder=absolute_path(char(finalFolder));
 if ~isempty(progress),progress(0,'Checking Lissajous selections');end
 selected=[];paths={};
 explicit=~isempty(options.SelectedSourcePaths);
@@ -70,7 +72,10 @@ groups=n;if overlay,groups=1;end
 totalSteps=2*n+groups*numel(specs)*numel(formats)+1;
 done=0;
 parent=fileparts(folder);if ~isfolder(parent),[ok,msg]=mkdir(parent);if ~ok,error('MergedLAOS:LissajousFolder','%s',msg);end,end
-stage=tempname(parent);mkdir(stage);cleanup=onCleanup(@()cleanup_stage(stage)); %#ok<NASGU>
+stage=tempname;mkdir(stage);cleanup=onCleanup(@()cleanup_stage(stage)); %#ok<NASGU>
+SMS_LAOS_app_check_export_paths(finalFolder,{'manifest.json'});
+SMS_LAOS_app_check_export_paths(folder,{'manifest.json'});
+SMS_LAOS_app_check_export_paths(stage,{'manifest.json'});
 fig=[];plotLines=[];ax=[];
 allFiles={};
 
@@ -86,7 +91,22 @@ for j=1:n
         error('MergedLAOS:LissajousPreview','Preview inputIndex must be a positive integer.');
     end
     [~,stem]=fileparts(P.source.name);stem=regexprep(stem,'[^A-Za-z0-9._-]','_');if isempty(stem),stem='data';end
-    base=sprintf('%03d_%s_%spercent',row,stem(1:min(80,numel(stem))),number_slug(P.strainAmplitudePercent));
+    amplitude=['_' number_slug(P.strainAmplitudePercent) 'percent'];
+    suffix='_curves.csv';if useSD,suffix='_decomposition_curves.csv';end
+    templates={['%s' amplitude suffix]};
+    for plotSpec=specs
+        for format=formats
+            figureFile=[plotSpec.suffix '.' lower(format{1})];
+            if overlay
+                fixed={['overlay_' figureFile]};
+                SMS_LAOS_app_check_export_paths(finalFolder,fixed);SMS_LAOS_app_check_export_paths(stage,fixed);
+                SMS_LAOS_app_check_export_paths(folder,fixed);
+            else
+                templates{end+1}=['%s' amplitude '_' figureFile]; %#ok<AGROW>
+            end
+        end
+    end
+    base=[SMS_LAOS_app_export_basename(row,stem(1:min(80,numel(stem))),{stage,folder,finalFolder},templates) amplitude];
     labels{j}=sprintf('%.5g%% | %s',P.strainAmplitudePercent,P.source.name);
     r=records(j);r.inputIndex=row;r.sourcePath=P.source.path;r.sourceName=P.source.name;
     r.measuredStrainAmplitudePercent=P.strainAmplitudePercent;r.sourceSignature=P.source.signature;

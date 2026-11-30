@@ -1004,8 +1004,7 @@ classdef SMS_LAOS_app_window < handle
         function chooseExport(app,onlyLissajous)
             app.showExport();p=uigetdir(pwd,'Select parent folder (a new output folder will be created)');
             if isequal(p,0),return;end
-            tag='LAOS_results_';if onlyLissajous,tag='LAOS_Lissajous_';end
-            folder=fullfile(p,[tag char(datetime('now','TimeZone','Europe/London','Format','yyyyMMdd_HHmmss_SSS'))]);
+            folder=fullfile(p,['LAOS_' char(datetime('now','TimeZone','Europe/London','Format','yyyyMMdd_HHmmss_SSS'))]);
             if onlyLissajous,app.exportLissajous(folder);else,app.exportResults(folder);end
         end
         function lock(app,on)

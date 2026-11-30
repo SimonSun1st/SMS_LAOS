@@ -18,6 +18,7 @@ All suites listed below generate their own inputs. None requires access to an ex
 | `SMS_LAOS_app_test_units` | Seven input-unit combinations, numerical agreement with the reference routines, and a cycle-trimming boundary case. |
 | `SMS_LAOS_app_test_export` | Method-specific exports, saved results, progress reporting and cancellation before publishing. |
 | `SMS_LAOS_app_test_export_workspace` | Folder names for mixed imports, export scope, cancellation from the app and a subsequent normalised export. |
+| `SMS_LAOS_app_test_export_paths` | Windows drive/UNC filename limits, local temporary writing, MAT round trips, deep destinations and cancellation cleanup. |
 | `SMS_LAOS_app_test_normalised` | Physical and normalised coordinates in saved figures and CSVs, shared stress references, zero-reference cases and cancellation. |
 | `SMS_LAOS_app_test_preview_export` | Measured waveforms, strain rate, and Lissajous exports. |
 | `SMS_LAOS_app_test_lissajous_components` | Reopens individual and overlay figures, compares their lines and CSVs with the measured and decomposed arrays, and checks exact file selections and missing or stale SD results. |

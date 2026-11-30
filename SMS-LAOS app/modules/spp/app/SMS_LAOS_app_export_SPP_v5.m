@@ -1,9 +1,10 @@
-function manifest = SMS_LAOS_app_export_SPP_v5(entries, outputFolder, progress)
+function manifest = SMS_LAOS_app_export_SPP_v5(entries, outputFolder, progress, finalFolder)
 %SMS_LAOS_APP_EXPORT_SPP_V5 Export current averaged or evolving responses, without reruns.
 % Writes complete MAT results, cycle/harmonic CSVs, available average/continuous
 % phase CSVs, sensitivity CSVs, settings and a manifest. A warning result with
 % no stable average remains exportable as diagnostics. Never overwrites files.
 % Optional progress(fraction,message) may throw to cancel before publishing.
+% finalFolder budgets filenames for the final destination of a combined export.
 if nargin<3,progress=[];end
 if ~isempty(progress)&&~isa(progress,'function_handle'),error('SPPApp:ExportProgress','Progress must be a function handle.');end
 required={'Path','Name','Status','Result','Error','Options'};
@@ -11,6 +12,14 @@ if ~isstruct(entries)||isempty(entries)||~all(isfield(entries,required))
     error('SPPApp:ExportEmpty','Supply nonempty analysis entries.');
 end
 outputFolder=absolute_path(char(outputFolder)); assert_empty(outputFolder);
+if nargin<4 || isempty(finalFolder),finalFolder=outputFolder;else,finalFolder=char(finalFolder);end
+stage=tempname;[ok,msg]=mkdir(stage);
+if ~ok,error('SPPApp:ExportFolder','Cannot create export staging folder: %s',msg);end
+cleanup=onCleanup(@() cleanup_stage(stage)); %#ok<NASGU>
+fixedFiles={'summary.csv','cycles_all_files.csv','harmonics_all_files.csv','settings_snapshot.json','manifest.json'};
+SMS_LAOS_app_check_export_paths(stage,fixedFiles);
+SMS_LAOS_app_check_export_paths(outputFolder,fixedFiles);
+SMS_LAOS_app_check_export_paths(finalFolder,fixedFiles);
 n=numel(entries);
 template=struct('inputIndex',0,'sourcePath','','sourceName','','status','', ...
     'included',false,'exclusionReason','','recordedError','','outputBase','', ...
@@ -31,12 +40,16 @@ for j=1:n
         else
             [~,stem]=fileparts(r.sourceName); stem=regexprep(stem,'[^A-Za-z0-9._-]','_');
             if isempty(stem), stem='result'; end
-            r.outputBase=sprintf('%03d_%s',j,stem(1:min(100,numel(stem))));
+            sensitivity{j}=sensitivity_table(e.Result);
+            nameTemplates={'%s.mat','%s_cycles.csv','%s_harmonics.csv'};
+            if ~isempty(e.Result.average),nameTemplates{end+1}='%s_average_phase.csv';end
+            if ~isempty(e.Result.evolution.Gt_storage),nameTemplates{end+1}='%s_evolution_phase.csv';end
+            if ~isempty(sensitivity{j}),nameTemplates{end+1}='%s_sensitivity.csv';end
+            r.outputBase=SMS_LAOS_app_export_basename(j,stem(1:min(100,numel(stem))),{stage,outputFolder,finalFolder},nameTemplates);
             r.matFile=[r.outputBase '.mat']; r.cycleCSV=[r.outputBase '_cycles.csv'];
             r.harmonicsCSV=[r.outputBase '_harmonics.csv'];
             if ~isempty(e.Result.average), r.phaseCSV=[r.outputBase '_average_phase.csv']; end
             if ~isempty(e.Result.evolution.Gt_storage), r.evolutionPhaseCSV=[r.outputBase '_evolution_phase.csv']; end
-            sensitivity{j}=sensitivity_table(e.Result);
             if ~isempty(sensitivity{j}), r.sensitivityCSV=[r.outputBase '_sensitivity.csv']; end
             r.included=true; included(j)=true;
         end
@@ -44,9 +57,6 @@ for j=1:n
     records(j)=r;
 end
 if ~any(included), error('SPPApp:ExportEmpty','No current valid results are available; analyze pending or stale entries first.'); end
-if ~isfolder(outputFolder), [ok,msg]=mkdir(outputFolder); if ~ok,error('SPPApp:ExportFolder','%s',msg);end,end
-assert_empty(outputFolder); stage=tempname(outputFolder); mkdir(stage);
-cleanup=onCleanup(@() cleanup_stage(stage)); %#ok<NASGU>
 files={}; rows={}; snapshots={}; allcycles={}; allharmonics={};
 rowsToWrite=find(included);total=numel(rowsToWrite);
 for k=1:total
@@ -108,6 +118,8 @@ manifest=struct('schemaVersion',5,'application','SPP LAOS v5', ...
 write_json(fullfile(stage,'manifest.json'),manifest);
 files=[files;{'summary.csv';'cycles_all_files.csv';'harmonics_all_files.csv';'settings_snapshot.json';'manifest.json'}];
 notify(1,'Publishing SPP files');
+assert_empty(outputFolder);
+if ~isfolder(outputFolder), [ok,msg]=mkdir(outputFolder); if ~ok,error('SPPApp:ExportFolder','%s',msg);end,end
 for j=1:numel(files)
     target=fullfile(outputFolder,files{j});
     if exist(target,'file')~=0,error('SPPApp:ExportExists','Destination appeared during export: %s',target);end
