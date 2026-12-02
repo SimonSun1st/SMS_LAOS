@@ -251,14 +251,14 @@ fprintf('SMS-LAOS revision: %d/%d groups passed.\n',report.PassedCount,report.Te
 
     function text=screenshot_test()
         reset(F.Base);app.analyze('all');assert(isempty(findall(app.Controls.FTTab,'Type','bar')),'FT contains a bar chart.');
-        tabs={'InputTab','FTTab','StressTab','SPPTab','ExportTab'};
+        tabs={'InputTab','FTTab','StressTab','LissajousTab','SPPTab','ExportTab'};
         for j=1:numel(tabs)
-            app.Tabs.SelectedTab=app.Controls.(tabs{j});drawnow;
+            app.selectPage(tabs{j});drawnow;
             app.saveView(fullfile(outputFolder,sprintf('%02d_%s.png',j,tabs{j})));
         end
         app.clearFiles();assert(isempty(app.FT.Entries)&&isempty(app.SD.Entries)&&isempty(app.SPP.Entries),'Clear left a method list behind.');
         assert(isfile(F.Base)&&isfile(F.Milli)&&isfile(F.Minute),'Clear removed test input files.');
-        text='Five revised English tabs captured; no FT bar objects; clearing removes only workspace entries.';
+        text='Six revised English pages captured, including the two FT + SD subpages; no FT bar objects; clearing removes only workspace entries.';
     end
 
     function assert_all_current()

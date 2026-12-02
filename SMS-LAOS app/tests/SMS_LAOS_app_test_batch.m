@@ -78,11 +78,11 @@ app.setMethods(struct('FT', true, 'Stress', false, 'SPP', false));
 assert(strcmp(app.FT.Entries(n).Status,'ok') && strcmp(app.Controls.FileTable.Data{n,3},'Finished'));
 assert(strcmp(app.FT.Entries(1).Status,'warning') && strcmp(app.Controls.FileTable.Data{1,3},'Review (FT)'));
 for k = [1 n]
-    app.Tabs.SelectedTab = app.Controls.InputTab;
+    app.selectPage('InputTab');
     app.selectFiles(k);
     app.refresh();
     checkWaveform(k);
-    app.Tabs.SelectedTab = app.Controls.FTTab;
+    app.selectPage('FTTab');
     app.refresh();
     ft = app.Controls.FTTable.Data;
     i1 = ft{strcmp(ft(:, 1), 'I1'), 2};
@@ -132,7 +132,7 @@ assert(all(states=="Finished" | startsWith(states,"Review (")), ...
     'A rerun left temporary row states after its selected methods finished.');
 
 % Stop FT partway through a run and preserve every finished, correctly keyed result.
-app.Tabs.SelectedTab = app.Controls.InputTab;
+app.selectPage('InputTab');
 app.selectFiles(3);
 app.setMethods(struct('FT', true, 'Stress', false, 'SPP', false));
 cached = [app.Entries.FTDone];

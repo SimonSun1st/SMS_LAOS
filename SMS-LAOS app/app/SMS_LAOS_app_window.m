@@ -8,6 +8,7 @@ classdef SMS_LAOS_app_window < handle
         FT
         SD
         SPP
+        Lissajous
         Entries=struct('Path',{},'Name',{},'Preview',{},'PreviewError',{},'FTDone',{},'StressDone',{})
         SelectedIndices=[]
         Busy=false
@@ -189,7 +190,8 @@ classdef SMS_LAOS_app_window < handle
             app.syncFileLists();app.refresh();
             % Release full-resolution waveforms and FFT data held by hidden axes.
             if ~isequal(app.Tabs.SelectedTab,app.Controls.InputTab),app.renderPreview();end
-            if ~isequal(app.Tabs.SelectedTab,app.Controls.FTTab),app.renderFT();end
+            if ~isequal(app.currentPage(),app.Controls.FTTab),app.renderFT();end
+            if ~isequal(app.currentPage(),app.Controls.LissajousTab),app.renderLissajous();end
         end
 
         function analyze(app,scope)
@@ -268,7 +270,7 @@ classdef SMS_LAOS_app_window < handle
         function refresh(app,indices)
             if isempty(app.FT)||isempty(app.SD)||isempty(app.SPP),return;end
             if nargin<2,indices=1:numel(app.Entries);else,indices=reshape(indices,1,[]);end
-            page=app.Tabs.SelectedTab;
+            page=app.currentPage();
             stress=isequal(page,app.Controls.StressTab);
             spp=isequal(page,app.Controls.SPPTab);
             app.FT.refresh(indices,false);app.SD.refresh(indices,stress);app.SPP.refresh(indices,spp);
@@ -280,17 +282,45 @@ classdef SMS_LAOS_app_window < handle
                 app.renderFT();
             elseif stress
                 app.renderStressAvailability();
+            elseif isequal(page,app.Controls.LissajousTab)
+                app.renderLissajous();
             end
             app.TabChangedWhileBusy=false;
         end
 
-        function manifest=exportResults(app,folder)
+        function manifest=exportResults(app,folder,selection)
             app.requireIdle();
-            options=struct('Methods',app.methodsSelected(),'IncludeWaveforms',app.Controls.ExportWaveforms.Value, ...
-                'IncludeLissajous',app.Controls.ExportLissajous.Value,'Lissajous',app.lissajousOptions(app.Controls.ExportLissajous.Value), ...
+            if nargin<3
+                selection=struct('Methods',app.methodsSelected(),'IncludeWaveforms',app.Controls.ExportWaveforms.Value, ...
+                    'IncludeLissajous',app.Controls.ExportLissajous.Value);
+            end
+            options=struct('Methods',selection.Methods,'IncludeWaveforms',selection.IncludeWaveforms, ...
+                'IncludeLissajous',selection.IncludeLissajous,'Lissajous',app.lissajousOptions(selection.IncludeLissajous), ...
                 'InputSettings',app.InputSettings,'SDOptions',struct('fast_mode',strcmp(app.Controls.ExportMode.Value,'fast'), ...
                 'save_curve_csv',app.Controls.ExportCurves.Value));
             manifest=app.runExport(folder,@()app.writeResults(folder,options));
+        end
+
+        function manifest=exportSelected(app,folder)
+            app.requireIdle();
+            selection=app.groupedExportOptions();
+            if selection.IncludeLissajous && ~any(structfun(@logical,selection.Methods)) && ~selection.IncludeWaveforms
+                manifest=app.exportLissajous(folder);
+            else
+                manifest=app.exportResults(folder,selection);
+            end
+        end
+
+        function selectPage(app,page)
+            app.requireIdle();
+            page=validatestring(page,{'InputTab','FTSDTab','FTTab','StressTab','LissajousTab','SPPTab','ExportTab'});
+            if ismember(page,{'FTTab','StressTab'})
+                app.Controls.FTSDTabs.SelectedTab=app.Controls.(page);
+                app.Tabs.SelectedTab=app.Controls.FTSDTab;
+            else
+                app.Tabs.SelectedTab=app.Controls.(page);
+            end
+            app.refresh(app.SelectedIndices);
         end
 
         function manifest=exportLissajous(app,folder,options)
@@ -302,15 +332,16 @@ classdef SMS_LAOS_app_window < handle
         function saveView(app,path,page)
             app.requireIdle();if isfile(path),error('MergedLAOS:Exists','Choose a new output filename.');end
             if nargin>2
-                page=validatestring(page,{'InputTab','FTTab','StressTab','SPPTab','ExportTab'});
-                previous=app.Tabs.SelectedTab;finish=onCleanup(@()app.restoreView(previous)); %#ok<NASGU>
-                app.Tabs.SelectedTab=app.Controls.(page);
+                previous={app.Tabs.SelectedTab,app.Controls.FTSDTabs.SelectedTab};
+                finish=onCleanup(@()app.restoreView(previous)); %#ok<NASGU>
+                app.selectPage(page);
             end
             app.refresh(app.SelectedIndices);
             drawnow;exportapp(app.Figure,path);
         end
 
         function delete(app)
+            if ~isempty(app.Lissajous)&&isvalid(app.Lissajous),delete(app.Lissajous);end
             if ~isempty(app.FT)&&isvalid(app.FT),delete(app.FT);end
             if ~isempty(app.SD)&&isvalid(app.SD),delete(app.SD);end
             if ~isempty(app.SPP)&&isvalid(app.SPP),delete(app.SPP);end
@@ -318,6 +349,23 @@ classdef SMS_LAOS_app_window < handle
         end
     end
     methods (Access=private)
+        function page=currentPage(app)
+            page=app.Tabs.SelectedTab;
+            if isequal(page,app.Controls.FTSDTab),page=app.Controls.FTSDTabs.SelectedTab;end
+        end
+
+        function renderLissajous(app)
+            if isempty(app.SelectedIndices),app.Lissajous.render([],[],'');return;end
+            i=app.SelectedIndices(1);e=app.Entries(i);
+            preview=e.Preview;
+            if ~isempty(preview)&&~SMS_LAOS_app_source_current(preview.source),preview=[];end
+            result=[];
+            if e.StressDone && ismember(app.SD.Entries(i).Status,{'ok','warning'})
+                result=app.SD.Entries(i).Result;
+            end
+            app.Lissajous.render(preview,result,e.Name);
+        end
+
         function manifest=runExport(app,folder,write)
             finish=app.startRun(true); %#ok<NASGU>
             app.ExportUpdateClock=[];
@@ -404,7 +452,8 @@ classdef SMS_LAOS_app_window < handle
             uilabel(titles,'Text','Load and check inputs  /  Choose methods  /  Review results  /  Export','FontSize',12,'FontColor',[.4 .46 .55]);
             app.button(head,'User guide',@()app.showGuide());
             body=uigridlayout(outer,[1 2]);body.ColumnWidth={394,'1x'};body.Padding=[0 0 0 0];body.BackgroundColor=bg;
-            left=uigridlayout(body,[16 1]);left.RowHeight={23,32,28,23,'1x',32,28,26,0,23,27,27,27,38,30,38};
+            left=uigridlayout(body,[16 1]);left.RowHeight={23,32,28,23,'1x',32,28,26,0,23,74,30,27,38,30,38};
+            left.Scrollable='on';
             left.Padding=[10 8 10 8];left.RowSpacing=6;left.BackgroundColor=[1 1 1];
             uilabel(left,'Text','DATA FILES','FontWeight','bold','FontColor',ink);
             buttons=uigridlayout(left,[1 2]);buttons.Padding=[0 0 0 0];
@@ -428,9 +477,12 @@ classdef SMS_LAOS_app_window < handle
             app.Controls.SelectionStatus=uilabel(left,'Text','No file selected.','WordWrap','on','FontSize',11,'FontColor',[.35 .4 .48]);
             app.Controls.ReviewDetails=uitextarea(left,'Editable','off','Visible','off','FontSize',12, ...
                 'Tooltip','Quality warnings for the selected file, grouped by method.');
-            uilabel(left,'Text','ANALYSIS METHODS','FontWeight','bold','FontColor',ink);
-            app.Controls.UseFT=uicheckbox(left,'Text','FT-LAOS','Value',true,'ValueChangedFcn',@(~,~)app.methodsChanged());
-            app.Controls.UseStress=uicheckbox(left,'Text','Stress decomposition','Value',true,'ValueChangedFcn',@(~,~)app.methodsChanged());
+            uilabel(left,'Text','ANALYSIS & PLOTS','FontWeight','bold','FontColor',ink);
+            ftGroup=uipanel(left,'Title','FT + SD','FontWeight','bold','BackgroundColor',[1 1 1]);
+            ftChoices=uigridlayout(ftGroup,[2 1]);ftChoices.Padding=[8 2 8 2];ftChoices.RowSpacing=2;ftChoices.RowHeight={22,22};
+            app.Controls.UseFT=uicheckbox(ftChoices,'Text','FT-LAOS','Value',true,'ValueChangedFcn',@(~,~)app.methodsChanged());
+            app.Controls.UseStress=uicheckbox(ftChoices,'Text','Stress decomposition','Value',true,'ValueChangedFcn',@(~,~)app.methodsChanged());
+            app.button(left,'Lissajous',@()app.selectPage('LissajousTab'));
             app.Controls.UseSPP=uicheckbox(left,'Text','SPP','Value',true,'ValueChangedFcn',@(~,~)app.methodsChanged());
             app.ActionControls=[app.ActionControls {app.Controls.UseFT,app.Controls.UseStress,app.Controls.UseSPP}];
             run=uigridlayout(left,[1 2]);run.Padding=[0 0 0 0];
@@ -440,7 +492,10 @@ classdef SMS_LAOS_app_window < handle
             app.Tabs=uitabgroup(body,'SelectionChangedFcn',@(~,~)app.tabChanged());
             app.Controls.InputTab=uitab(app.Tabs,'Title','Data & units');app.Controls.WaveformTab=app.Controls.InputTab;
             app.buildInput();
-            app.Controls.FTTab=uitab(app.Tabs,'Title','FT-LAOS');
+            app.Controls.FTSDTab=uitab(app.Tabs,'Title','FT + SD');
+            combined=uigridlayout(app.Controls.FTSDTab,[1 1]);combined.Padding=[4 4 4 4];
+            app.Controls.FTSDTabs=uitabgroup(combined,'SelectionChangedFcn',@(~,~)app.tabChanged());
+            app.Controls.FTTab=uitab(app.Controls.FTSDTabs,'Title','FT-LAOS');
             ft=uigridlayout(app.Controls.FTTab,[1 2]);ft.ColumnWidth={310,'1x'};ft.Padding=[8 8 8 8];
             app.Controls.FTSettings=uipanel(ft,'BorderType','none','BackgroundColor',bg);
             fg=uigridlayout(ft,[4 1]);fg.RowHeight={42,'1x',220,76};fg.Padding=[6 0 0 0];
@@ -449,7 +504,9 @@ classdef SMS_LAOS_app_window < handle
             for n={'StrainSpectrum','StressSpectrum'},app.Axes.(n{1})=uiaxes(fp,'Box','on');end
             app.Controls.FTTable=uitable(fg,'ColumnName',{'Quantity','Value','Unit'},'ColumnWidth',{230,160,'auto'},'RowName',{});
             app.Controls.FTQuality=uitextarea(fg,'Editable','off','Value',{'Run FT-LAOS to inspect its quality diagnostics.'});
-            app.Controls.StressTab=uitab(app.Tabs,'Title','Stress decomposition');
+            app.Controls.StressTab=uitab(app.Controls.FTSDTabs,'Title','Stress decomposition');
+            app.Controls.LissajousTab=uitab(app.Tabs,'Title','Lissajous');
+            app.Lissajous=SMS_LAOS_app_Lissajous_view(app.Controls.LissajousTab);
             app.Controls.SPPTab=uitab(app.Tabs,'Title','SPP');
             app.Controls.ExportTab=uitab(app.Tabs,'Title','Export');app.buildExport();
             app.Controls.Status=uilabel(outer,'Text','Ready | Load data, then confirm input units.','FontSize',11,'FontColor',[.35 .4 .47]);
@@ -496,33 +553,42 @@ classdef SMS_LAOS_app_window < handle
         function buildExport(app)
             root=uigridlayout(app.Controls.ExportTab,[3 1]);
             root.RowHeight={38,26,'1x'};root.Padding=[16 14 16 10];root.RowSpacing=6;
-            toolbar=uigridlayout(root,[1 3]);toolbar.ColumnWidth={98,'1x',125};toolbar.Padding=[0 0 0 0];
-            uilabel(toolbar,'Text','Export content','FontWeight','bold');
-            app.Controls.ExportScope=uidropdown(toolbar, ...
+            toolbar=uigridlayout(root,[1 4]);toolbar.ColumnWidth={130,150,'1x',125};toolbar.Padding=[0 0 0 0];
+            app.Controls.ExportFTSD=uicheckbox(toolbar,'Text','FT + SD','Value',true,'FontWeight','bold', ...
+                'ValueChangedFcn',@(~,~)app.exportGroupsChanged());
+            app.Controls.ExportLissajous=uicheckbox(toolbar,'Text','Lissajous','Value',false,'FontWeight','bold', ...
+                'ValueChangedFcn',@(~,~)app.exportGroupsChanged());
+            app.Controls.ExportSPP=uicheckbox(toolbar,'Text','SPP','Value',true,'FontWeight','bold', ...
+                'ValueChangedFcn',@(~,~)app.exportGroupsChanged());
+            app.Controls.ExportAction=uibutton(toolbar,'Text','Export…','BackgroundColor',[.12 .35 .69], ...
+                'FontColor',[1 1 1],'FontWeight','bold','ButtonPushedFcn',@(~,~)app.safe(@()app.runExportSelection()));
+            % Keep the earlier scope setter available to scripts; visible choices
+            % are the three independently selectable export groups.
+            app.Controls.ExportScope=uidropdown(toolbar,'Visible','off', ...
                 'Items',{'Analysis results','Lissajous plots','Results and plots','Workspace snapshot'}, ...
                 'ItemsData',{'results','plots','both','snapshot'},'Value','results','UserData',false, ...
                 'ValueChangedFcn',@(~,~)app.showExportScope());
-            app.Controls.ExportAction=uibutton(toolbar,'Text','Export…','BackgroundColor',[.12 .35 .69], ...
-                'FontColor',[1 1 1],'FontWeight','bold','ButtonPushedFcn',@(~,~)app.safe(@()app.runExportSelection()));
+            app.Controls.ExportScope.Layout.Row=1;app.Controls.ExportScope.Layout.Column=1;
             status=uigridlayout(root,[1 2]);status.ColumnWidth={'1x',125};status.Padding=[0 0 0 0];
             app.Controls.ExportProgress=uilabel(status,'Text','','FontColor',[.23 .30 .40]);
             app.Controls.CancelExport=uibutton(status,'Text','Cancel export','Enable','off','Visible','off', ...
                 'ButtonPushedFcn',@(~,~)app.cancelExport());
 
-            body=uigridlayout(root,[4 1]);body.Padding=[0 0 4 0];body.RowSpacing=4;body.Scrollable='on';
-            analysis=uipanel(body,'Title','Analysis results','FontWeight','bold');analysis.Layout.Row=1;
-            rg=uigridlayout(analysis,[2 2]);rg.ColumnWidth={125,'1x'};rg.RowHeight={30,26};
+            body=uigridlayout(root,[5 1]);body.Padding=[0 0 4 0];body.RowSpacing=4;body.Scrollable='on';
+            analysis=uipanel(body,'Title','FT + SD','FontWeight','bold');analysis.Layout.Row=1;
+            rg=uigridlayout(analysis,[3 2]);rg.ColumnWidth={125,'1x'};rg.RowHeight={26,30,26};
             rg.Padding=[12 6 12 8];rg.RowSpacing=6;
-            uilabel(rg,'Text','Results package');
+            uilabel(rg,'Text','Results to include');
+            methods=uigridlayout(rg,[1 2]);methods.Padding=[0 0 0 0];
+            app.Controls.ExportFT=uicheckbox(methods,'Text','FT-LAOS','Value',true);
+            app.Controls.ExportSD=uicheckbox(methods,'Text','Stress decomposition','Value',true);
+            uilabel(rg,'Text','SD package');
             app.Controls.ExportMode=uidropdown(rg,'Items',{'Fast — data only','Full — include native SD figures and Excel files'}, ...
                 'ItemsData',{'fast','full'},'Value','fast','Tooltip','Applies to the Stress decomposition package.');
             uilabel(rg,'Text','Additional data');
             extras=uigridlayout(rg,[1 2]);extras.Padding=[0 0 0 0];
             app.Controls.ExportCurves=uicheckbox(extras,'Text','Decomposed curve CSV','Value',true);
             app.Controls.ExportWaveforms=uicheckbox(extras,'Text','Waveform and strain-rate CSV','Value',true);
-            % Preserve the public exportResults option for script callers.
-            app.Controls.ExportLissajous=uicheckbox(rg,'Text','Include Lissajous plots','Visible','off');
-            app.Controls.ExportLissajous.Layout.Row=1;app.Controls.ExportLissajous.Layout.Column=1;
 
             panel=uipanel(body,'Title','Lissajous plots','FontWeight','bold');panel.Layout.Row=2;
             g=uigridlayout(panel,[8 2]);g.ColumnWidth={125,'1x'};g.Padding=[12 8 12 10];g.RowSpacing=6;
@@ -572,41 +638,75 @@ classdef SMS_LAOS_app_window < handle
             app.Controls.PDF=uicheckbox(formats,'Text','PDF','Value',false,'Tooltip','Vector PDF');
             app.Controls.FIG=uicheckbox(formats,'Text','MATLAB FIG','Value',false,'Tooltip','Editable MATLAB figure');
 
-            snapshot=uipanel(body,'Title','Workspace snapshot','FontWeight','bold');snapshot.Layout.Row=3;
-            sg=uigridlayout(snapshot,[1 2]);sg.ColumnWidth={125,'1x'};sg.Padding=[12 8 12 8];
+
+            spp=uipanel(body,'Title','SPP','FontWeight','bold');spp.Layout.Row=3;
+            spg=uigridlayout(spp,[1 1]);spg.Padding=[12 6 12 8];
+            uilabel(spg,'Text','MAT results, cycle and harmonic tables, and available phase and sensitivity data.', ...
+                'WordWrap','on');
+
+            snapshot=uipanel(body,'Title','Workspace snapshot','FontWeight','bold');snapshot.Layout.Row=4;
+            sg=uigridlayout(snapshot,[1 3]);sg.ColumnWidth={125,'1x',125};sg.Padding=[12 8 12 8];
             uilabel(sg,'Text','Page to save');
-            app.Controls.ViewPage=uidropdown(sg,'Items',{'Data & units','FT-LAOS','Stress decomposition','SPP','Export'}, ...
-                'ItemsData',{'InputTab','FTTab','StressTab','SPPTab','ExportTab'},'Value','InputTab');
-            app.Controls.ResultSettings=analysis;app.Controls.PlotSettings=panel;app.Controls.SnapshotSettings=snapshot;
-            for n={'ExportScope','ExportAction','ExportMode','ExportCurves','ExportWaveforms','ExportLissajous','StrainMatchMode','StrainChoices', ...
+            app.Controls.ViewPage=uidropdown(sg,'Items',{'Data & units','FT + SD · FT-LAOS','FT + SD · Stress decomposition','Lissajous','SPP','Export'}, ...
+                'ItemsData',{'InputTab','FTTab','StressTab','LissajousTab','SPPTab','ExportTab'},'Value','InputTab');
+            app.button(sg,'Save view…',@()app.chooseView());
+            app.Controls.ResultSettings=analysis;app.Controls.PlotSettings=panel;
+            app.Controls.SPPExportSettings=spp;app.Controls.SnapshotSettings=snapshot;
+            for n={'ExportScope','ExportAction','ExportFTSD','ExportFT','ExportSD','ExportSPP', ...
+                    'ExportMode','ExportCurves','ExportWaveforms','ExportLissajous','StrainMatchMode','StrainChoices', ...
                     'TargetStrain','StrainTolerance','IncludeStressStrain','IncludeStressRate','IncludeElasticStrain', ...
                     'IncludeViscousRate','AxisScale','LissajousMode','CycleMode','LastNCycles','PNG','PDF','FIG','ViewPage'}
                 app.ActionControls{end+1}=app.Controls.(n{1});
             end
-            app.showExportScope();
+            app.exportGroupsChanged();
         end
 
         function showExportScope(app)
             c=app.Controls;scope=c.ExportScope.Value;
-            showResults=ismember(scope,{'results','both'});showPlots=ismember(scope,{'plots','both'});
-            c.ResultSettings.Visible=showResults;c.PlotSettings.Visible=showPlots;c.SnapshotSettings.Visible=strcmp(scope,'snapshot');
-            c.ExportLissajous.Value=strcmp(scope,'both');
-            if showPlots && ~c.ExportScope.UserData
-                % The interactive picker starts with explicit files. Direct calls to
-                % exportLissajous retain the original target-and-tolerance defaults.
+            c.ExportFTSD.Value=ismember(scope,{'results','both'});
+            c.ExportSPP.Value=c.ExportFTSD.Value;
+            c.ExportLissajous.Value=ismember(scope,{'plots','both'});
+            app.exportGroupsChanged();
+            if strcmp(scope,'snapshot')
+                c.ExportScope.Value='snapshot';
+                c.ExportAction.Text='Save PNG…';
+            end
+        end
+
+        function exportGroupsChanged(app)
+            c=app.Controls;
+            c.ResultSettings.Visible=c.ExportFTSD.Value;
+            c.PlotSettings.Visible=c.ExportLissajous.Value;
+            c.SPPExportSettings.Visible=c.ExportSPP.Value;
+            c.SnapshotSettings.Visible='on';
+            if c.ExportLissajous.Value && ~c.ExportScope.UserData
                 c.StrainMatchMode.Value='checked';c.ExportScope.UserData=true;
             end
-            if strcmp(scope,'snapshot'),c.ExportAction.Text='Save PNG…';else,c.ExportAction.Text='Export…';end
+            c.ExportScope.Value='results';
+            if c.ExportLissajous.Value
+                c.ExportScope.Value='plots';
+                if c.ExportFTSD.Value||c.ExportSPP.Value,c.ExportScope.Value='both';end
+            end
+            c.ExportAction.Text='Export…';
             app.showStrainMatchMode();
         end
 
+        function options=groupedExportOptions(app)
+            c=app.Controls;
+            methods=struct('FT',c.ExportFTSD.Value&&c.ExportFT.Value, ...
+                'Stress',c.ExportFTSD.Value&&c.ExportSD.Value,'SPP',c.ExportSPP.Value);
+            waveforms=c.ExportFTSD.Value&&c.ExportWaveforms.Value;
+            if ~any(structfun(@logical,methods)) && ~waveforms && ~c.ExportLissajous.Value
+                error('MergedLAOS:ExportSelection','Select at least one result group, waveform export or Lissajous plot.');
+            end
+            options=struct('Methods',methods,'IncludeWaveforms',waveforms,'IncludeLissajous',c.ExportLissajous.Value);
+        end
+
         function runExportSelection(app)
-            scope=app.Controls.ExportScope.Value;
-            if strcmp(scope,'snapshot')
+            if strcmp(app.Controls.ExportScope.Value,'snapshot')
                 app.chooseView();
             else
-                app.Controls.ExportLissajous.Value=strcmp(scope,'both');
-                app.chooseExport(strcmp(scope,'plots'));
+                app.chooseGroupedExport();
             end
         end
 
@@ -624,8 +724,8 @@ classdef SMS_LAOS_app_window < handle
             heights{5}=30*showScale;g.RowHeight=heights;
             plotHeight=sum([heights{:}])+7*g.RowSpacing+g.Padding(2)+g.Padding(4)+26;
             body=c.PlotSettings.Parent;
-            body.RowHeight={110*strcmp(c.ResultSettings.Visible,'on'),plotHeight*strcmp(c.PlotSettings.Visible,'on'), ...
-                76*strcmp(c.SnapshotSettings.Visible,'on'),'1x'};
+            body.RowHeight={142*strcmp(c.ResultSettings.Visible,'on'),plotHeight*strcmp(c.PlotSettings.Visible,'on'), ...
+                76*strcmp(c.SPPExportSettings.Visible,'on'),76,'1x'};
         end
 
         function refreshStrainChoices(app)
@@ -989,28 +1089,32 @@ classdef SMS_LAOS_app_window < handle
             if isequal(f,0),return;end
             app.saveView(fullfile(p,f),app.Controls.ViewPage.Value);app.setStatus(['View saved: ' fullfile(p,f)]);
         end
-        function restoreView(app,tab)
-            if isvalid(app)&&isvalid(app.Figure)&&isvalid(tab)&&~isequal(tab,app.Tabs.SelectedTab)
-                app.Tabs.SelectedTab=tab;app.refresh(app.SelectedIndices);
+        function restoreView(app,tabs)
+            if ~isvalid(app)||~isvalid(app.Figure),return;end
+            if isvalid(tabs{1})&&isvalid(tabs{2})
+                app.Controls.FTSDTabs.SelectedTab=tabs{2};
+                app.Tabs.SelectedTab=tabs{1};app.refresh(app.SelectedIndices);
             end
         end
         function showGuide(app)
             message=sprintf(['1. Choose Load data, Add folder or Load synthetic demo. On Data & units, confirm the time, strain and stress columns and units. Inspect the waveforms, strain rate and frequency.\n\n' ...
-                '2. Check the methods you need and adjust their settings on the matching tabs. Choose Analyze selected or Analyze all.\n\n' ...
+                '2. Use FT + SD for the independent FT-LAOS and Stress decomposition settings. Use Lissajous to inspect the current file’s total, elastic and viscous curves, and SPP for its own settings. Check the calculations you need and choose Analyze selected or Analyze all.\n\n' ...
                 '3. Watch the file list for progress. A Review row names each method with a quality warning. Click that row to read the reasons for that file.\n\n' ...
-                '4. On Export, choose Analysis results, Lissajous plots, or Results and plots. For figures, tick the files, choose the plots and axis scale, then click Export. Normalised axes use peaks from each file’s plotted window. Run Stress decomposition first for elastic or viscous stress. Export filenames start with the file-list index; the manifest records the original source.']);
+                '4. On Export, check FT + SD, Lissajous and/or SPP. The export selections are independent of the calculation checkboxes. For Lissajous, tick the files, choose the plots and axis scale, then click Export. Normalised axes use peaks from each file’s plotted window. Run Stress decomposition first for elastic or viscous stress. Export filenames start with the file-list index; the manifest records the original source.']);
             uialert(app.Figure,message,'SMS-LAOS — User guide','Icon','info','Interpreter','none');
         end
-        function chooseExport(app,onlyLissajous)
-            app.showExport();p=uigetdir(pwd,'Select parent folder (a new output folder will be created)');
+        function chooseGroupedExport(app)
+            app.requireIdle();app.groupedExportOptions();
+            p=uigetdir(pwd,'Select parent folder (a new output folder will be created)');
             if isequal(p,0),return;end
             folder=fullfile(p,['LAOS_' char(datetime('now','TimeZone','Europe/London','Format','yyyyMMdd_HHmmss_SSS'))]);
-            if onlyLissajous,app.exportLissajous(folder);else,app.exportResults(folder);end
+            app.exportSelected(folder);
         end
         function lock(app,on)
             state='on';if on,state='off';end
             for k=1:numel(app.ActionControls),app.ActionControls{k}.Enable=state;end
             app.FT.setLocked(on);app.SD.setLocked(on);app.SPP.setLocked(on);app.Controls.Stop.Enable=on&&~app.Exporting;
+            app.Lissajous.setLocked(on);
             app.Controls.CancelExport.Enable=on&&app.Exporting;
             app.Controls.CancelExport.Visible=on&&app.Exporting;
         end

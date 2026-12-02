@@ -36,7 +36,7 @@ Inspect the measured waveforms and the stress–strain loop before analysis. The
 
 ## Run a file or a batch
 
-Check the required methods, adjust each method on its own tab, then click **Analyze selected** for highlighted files or **Analyze all** for the whole list. The file list shows the active file and method. **Stop** preserves completed results and takes effect between method calculations.
+The main pages follow **Data & units → FT + SD → Lissajous → SPP → Export**. In the left sidebar, check FT-LAOS and/or Stress decomposition under **FT + SD**, then select SPP if needed. FT and SD retain separate settings in the two subtabs of **FT + SD**. Click **Analyze selected** for highlighted files or **Analyze all** for the whole list. The file list shows the active file and method. **Stop** preserves completed results and takes effect between method calculations.
 
 | State | What to do |
 | --- | --- |
@@ -73,6 +73,12 @@ The reconstruction uses T₁(x) = x and T₃(x) = 4x³ − 3x. For elastic stres
 
 Use the raw and reconstructed loops to see where the two-term reconstruction misses measured stress. A **reconstruction RMS/I₁ above 0.10** triggers a review warning. Inspect the selected cycles, harmonic spectrum and sampling. Higher harmonics, the selected frequency or noise in the numerical strain rate can all affect this residual. Ratios with a zero denominator are reported as NaN.
 
+## Lissajous review
+
+Select a file and open **Lissajous** to inspect **Total stress vs strain**, **Elastic stress vs strain** and **Viscous stress vs strain rate**. Before SD is available, the total-stress plot shows the loaded waveform; component plots stay empty. After SD, all three plots use the same mean-centered samples from the entire SD analysis window.
+
+Use **View axes** to switch between physical and normalised coordinates. Strain and strain rate use their own peak absolute values; all three stresses use the peak absolute measured total stress. This page reviews the current file. Select files, plot types and the export time window separately in **Export**; choosing the last N cycles there can give different ranges and normalisation references.
+
 ## SPP
 
 SPP fits local planes to measured stress as a function of strain and normalized strain rate (strain rate divided by ω). The slopes give the transient storage and loss moduli, G′ₜ and G″ₜ (Pa). The local model is σ ≈ G′ₜ γ + G″ₜ (γ̇/ω) + σd, where σd is the fitted stress intercept. The two analysis modes answer different questions.
@@ -86,9 +92,15 @@ If SPP reports **no stable final cycles**, open **Stationarity** for the candida
 
 ## Export results
 
-Under **Export → Export content**, choose **Analysis results**, **Lissajous plots** or **Results and plots**. The page shows the settings for that choice. Click **Export…** and choose a parent folder. During writing, the page displays the current operation and percentage. **Cancel export** stops after the active operation and discards the unfinished package. **Workspace snapshot** saves a PNG of a chosen app tab.
+In **Export**, check any combination of **FT + SD**, **Lissajous** and **SPP**, in that order. Only the selected groups show their settings. These export choices are independent of the analysis checkboxes in the left sidebar and use already calculated, current results, including results with quality warnings.
 
-**Analysis results** includes current results for the checked methods across all files, including completed results with warnings. The default **Fast** package skips native SD figures and Excel workbooks. Select **Full** when you need them.
+| Export group | Choices |
+| --- | --- |
+| **FT + SD** | Select FT-LAOS, Stress decomposition or both. **Fast** saves SD data without native figures and Excel workbooks; **Full** includes them. Decomposed curve CSV and converted waveform CSV are optional. |
+| **Lissajous** | Choose files by measured strain, plot types, physical or normalised axes, time window and figure formats. |
+| **SPP** | Export current SPP results, cycle and harmonic tables, and available phase and sensitivity data. |
+
+Click **Export…** and choose a parent folder. The export button and progress remain at the top while the settings area scrolls. **Cancel export** stops after the active operation and discards the unfinished package. Under **Workspace snapshot**, choose a page and click **Save view…** to save a PNG.
 
 Export filenames use the file-list index, followed by the method or the strain and plot type. For example, file 1 produces `001_SD.mat`, `001_10pct_total.png` and `001_10pct_viscous_norm.png`. The suffix `norm` identifies normalised axes, and `pct` means percent strain; a decimal point appears as `p`, as in `3p5pct`. The complete original filename and source path are recorded alongside each output in the manifests. FT also records its file indices and sources in `summary.csv`.
 
@@ -104,7 +116,7 @@ Exports are prepared in the system temporary folder, then copied to the chosen d
 
 ### Lissajous figures at selected strains
 
-1. Set **Export content** to **Lissajous plots** or **Results and plots**. The file checklist opens under **Strains to export**. Tick the rows you want, for example the files near 5%, 10% and 20%. Each row shows its measured amplitude and filename. You can select individual replicates even when their amplitudes coincide. Alternatively, **Target amplitude and tolerance** selects all matches in a range (10% ± 0.1 percentage points includes 9.9% to 10.1%).
+1. Check **Lissajous** at the top of **Export**, on its own or alongside FT + SD and SPP. The file checklist opens under **Strains to export**. Tick the rows you want, for example the files near 5%, 10% and 20%. Each row shows its measured amplitude and filename. You can select individual replicates even when their amplitudes coincide. Alternatively, **Target amplitude and tolerance** selects all matches in a range (10% ± 0.1 percentage points includes 9.9% to 10.1%).
 2. Under **Lissajous plots**, check the figures you need. To compare measured and decomposed stress, run **Stress decomposition** on the chosen files and select these three plots:
 
    | Plot | Horizontal axis | Vertical axis |

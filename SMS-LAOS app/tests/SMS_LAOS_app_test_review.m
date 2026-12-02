@@ -34,7 +34,7 @@ assert(isequal(states, ["Finished"; "Review (SPP)"; "Review (FT, SD, SPP)"]), ..
 assert(contains(app.Controls.BatchSummary.Text, '2 review', 'IgnoreCase', true));
 
 % Keep a method tab open while selecting a different file, as in normal use.
-app.Tabs.SelectedTab = app.Controls.FTTab;
+app.selectPage('FTTab');
 clickRow(2);
 assert(strcmp(app.SPP.Entries(2).Result.selection.status, 'no_stable_tail'));
 assertReasons(2, {'SPP'});
@@ -65,7 +65,8 @@ report = struct('Passed',true, 'AllMethodsStates',states, 'MATLABVersion',versio
         fileTable.Selection = index;
         fileTable.SelectionChangedFcn(fileTable, struct('Selection',index));
         assert(isequal(app.SelectedIndices, index));
-        assert(isequal(app.Tabs.SelectedTab, app.Controls.FTTab));
+        assert(isequal(app.Tabs.SelectedTab, app.Controls.FTSDTab) && ...
+            isequal(app.Controls.FTSDTabs.SelectedTab, app.Controls.FTTab));
     end
 
     function assertReasons(index, methods)
